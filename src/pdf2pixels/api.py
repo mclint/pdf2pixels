@@ -18,17 +18,25 @@ def convert(
     dpi: int = 150,
     pages: Iterable[int] | None = None,
     format: OutputFormat = "png",
+    long_edge: int | None = None,
 ) -> Iterator[PageImage]:
     """Stream rendered pages from a PDF.
 
     Arguments are validated immediately. Opening and rendering the PDF is
-    deferred until the returned iterator is consumed.
+    deferred until the returned iterator is consumed. If long_edge is set,
+    it takes precedence over dpi and targets that many pixels on the long side.
     """
     validated_source = _validate_source(source)
     validated_backend = _validate_backend(backend)
     validated_dpi = _validate_dpi(dpi)
     validated_pages = _validate_pages(pages)
     validated_format = _validate_format(format)
+    if long_edge is not None and (
+        isinstance(long_edge, bool)
+        or not isinstance(long_edge, int)
+        or long_edge <= 0
+    ):
+        raise ValueError("long_edge must be a positive integer or None")
 
     return _convert(
         validated_source,
@@ -36,6 +44,7 @@ def convert(
         dpi=validated_dpi,
         pages=validated_pages,
         format=validated_format,
+        long_edge=long_edge,
     )
 
 
@@ -46,6 +55,7 @@ def _convert(
     dpi: int,
     pages: tuple[int, ...] | None,
     format: OutputFormat,
+    long_edge: int | None,
 ) -> Iterator[PageImage]:
     if pages == ():
         return
@@ -56,6 +66,7 @@ def _convert(
         dpi=dpi,
         pages=pages,
         format=format,
+        long_edge=long_edge,
     )
 
 

@@ -56,6 +56,11 @@ The options are:
 
 - `backend`: `"auto"` (PDFium, then Poppler), `"pdfium"`, or `"poppler"`.
 - `dpi`: a positive integer; the default is 150.
+- `long_edge`: a positive integer or `None` (default). When set, render each
+  page directly at the resolution needed to target this many pixels on its
+  longest side, preserving its aspect ratio. Takes precedence over `dpi`,
+  which must still be valid. May upscale or downscale; backend rounding can
+  differ by a pixel.
 - `pages`: positive, 1-based page numbers. `None` renders all pages, and an
   empty iterable renders no pages. Explicit order and duplicates are preserved.
 - `format`: `"png"` or `"jpeg"`. JPEG output uses quality 85.
@@ -64,6 +69,32 @@ Invalid arguments, malformed data, encrypted PDFs, and invalid page selections
 raise `ValueError`. Missing paths raise `FileNotFoundError`. Missing renderers
 and environmental rendering failures raise `RuntimeError`. Opening and render
 errors can occur while iterating.
+
+### Resolution-aware document pipelines
+
+Use a consistent image size for mixed portrait and landscape documents, or
+render previews first and rerender selected pages at higher resolution:
+
+```python
+previews = convert("document.pdf", long_edge=1024)
+for page in previews:
+    # Inspect the preview or pass it to a downstream layout model.
+    print(page.page, page.width, page.height)
+
+detailed = convert("document.pdf", pages=[2, 5], long_edge=2048)
+for page in detailed:
+    # Pass the higher-resolution page to your downstream OCR or vision model.
+    print(page.page, page.width, page.height)
+```
+
+Both backends render at the requested size instead of resizing a previously
+rendered full-DPI image. The option controls output geometry; it does not
+promise OCR accuracy, a hard process-memory limit, or a model token budget.
+For research context, see [MinerU2.5](https://arxiv.org/abs/2509.22186)
+(coarse-to-fine document parsing) and
+[Carry the Fine Print](https://arxiv.org/abs/2611.25506)
+(budget-aware visual token compression). Region-level rendering and OCR
+remain outside this feature.
 
 ### Renderer versions
 

@@ -17,6 +17,7 @@ class Renderer(Protocol):
         dpi: int,
         pages: Iterable[int] | None,
         format: Literal["png", "jpeg"],
+        long_edge: int | None = None,
     ) -> Iterator[PageImage]:
         """Yield rendered pages and release resources when closed."""
         ...

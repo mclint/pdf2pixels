@@ -129,3 +129,34 @@ def _assert_dimensions_close(
             actual, expected, strict=True
         )
     )
+
+
+@pytest.mark.parametrize("backend", BACKENDS)
+@pytest.mark.parametrize("long_edge", [1, 512, 1024, 2048])
+@pytest.mark.parametrize("format", ["png", "jpeg"])
+def test_long_edge_preserves_aspect_ratio_and_page_order(
+    backend: str, long_edge: int, format: str, multipage_pdf: Path
+) -> None:
+    pages = list(
+        convert(
+            multipage_pdf.read_bytes(),
+            backend=backend,
+            dpi=72,
+            long_edge=long_edge,
+            pages=[2, 1, 2],
+            format=format,  # type: ignore[arg-type]
+        )
+    )
+    assert [page.page for page in pages] == [2, 1, 2]
+    short_edge = max(1, round(long_edge * 612 / 792))
+    _assert_dimensions_close(
+        [(page.width, page.height) for page in pages],
+        [
+            (long_edge, short_edge),
+            (short_edge, long_edge),
+            (long_edge, short_edge),
+        ],
+    )
+    signature = b"\x89PNG\r\n\x1a\n" if format == "png" else b"\xff\xd8"
+    assert all(page.data.startswith(signature) for page in pages)
+    assert all(abs(max(page.width, page.height) - long_edge) <= 1 for page in pages)

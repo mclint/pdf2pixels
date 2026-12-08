@@ -18,8 +18,9 @@ class StubRenderer:
         dpi: int,
         pages: Iterable[int] | None,
         format: Literal["png", "jpeg"],
+        long_edge: int | None = None,
     ) -> Iterator[PageImage]:
-        del source, dpi
+        del source, dpi, long_edge
         selected_pages = (1, 2) if pages is None else pages
         for page in selected_pages:
             yield PageImage(page, b"image", format, 10, 20)
@@ -36,6 +37,11 @@ class StubRenderer:
         {"dpi": -1},
         {"dpi": True},
         {"dpi": 72.5},
+        {"long_edge": 0},
+        {"long_edge": -1},
+        {"long_edge": True},
+        {"long_edge": 512.5},
+        {"long_edge": "512"},
         {"pages": [0]},
         {"pages": [-1]},
         {"pages": [True]},
@@ -110,3 +116,30 @@ def test_empty_page_selection_does_not_discover_a_backend(
     monkeypatch.setattr(api, "get_renderer", fail_discovery)
 
     assert list(convert(multipage_pdf, pages=[])) == []
+
+
+def test_long_edge_is_forwarded_lazily(
+    multipage_pdf: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: list[int | None] = []
+
+    class RecordingRenderer(StubRenderer):
+        def convert(
+            self,
+            source: str | Path | bytes,
+            *,
+            dpi: int,
+            pages: Iterable[int] | None,
+            format: Literal["png", "jpeg"],
+            long_edge: int | None = None,
+        ) -> Iterator[PageImage]:
+            seen.append(long_edge)
+            yield from super().convert(
+                source, dpi=dpi, pages=pages, format=format, long_edge=long_edge
+            )
+
+    monkeypatch.setattr(api, "get_renderer", lambda backend: RecordingRenderer())
+    iterator = convert(multipage_pdf, long_edge=1024, pages=[2, 1, 2])
+    assert seen == []
+    assert [page.page for page in iterator] == [2, 1, 2]
+    assert seen == [1024]
