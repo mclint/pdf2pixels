@@ -52,6 +52,7 @@ class PopplerRenderer:
         dpi: int,
         pages: Iterable[int] | None,
         format: Literal["png", "jpeg"],
+        long_edge: int | None = None,
     ) -> Iterator[PageImage]:
         with TemporaryDirectory(prefix="pdf2pixels-") as temporary_directory:
             work_directory = Path(temporary_directory)
@@ -68,6 +69,7 @@ class PopplerRenderer:
                         dpi,
                         format,
                         allow_end=True,
+                        long_edge=long_edge,
                     )
                     if page is None:
                         return
@@ -82,6 +84,7 @@ class PopplerRenderer:
                         dpi,
                         format,
                         allow_end=False,
+                        long_edge=long_edge,
                     )
                     if page is None:  # pragma: no cover - guarded by allow_end
                         raise AssertionError("explicit pages cannot end implicitly")
@@ -96,6 +99,7 @@ class PopplerRenderer:
         format: Literal["png", "jpeg"],
         *,
         allow_end: bool,
+        long_edge: int | None = None,
     ) -> PageImage | None:
         extension = "jpg" if format == "jpeg" else "png"
         output_path = output_prefix.with_suffix(f".{extension}")
@@ -109,9 +113,11 @@ class PopplerRenderer:
             str(page_number),
             "-l",
             str(page_number),
-            "-r",
-            str(dpi),
         ]
+        if long_edge is None:
+            arguments.extend(("-r", str(dpi)))
+        else:
+            arguments.extend(("-scale-to", str(long_edge)))
         if format == "jpeg":
             arguments.extend(("-jpegopt", "quality=85"))
         arguments.extend((str(input_path), str(output_prefix)))

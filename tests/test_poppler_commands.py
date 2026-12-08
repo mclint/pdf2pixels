@@ -35,3 +35,19 @@ def test_installed_poppler_commands_satisfy_basic_contract(
         (612, 792),
     ]
     assert all(page.data.startswith(b"\xff\xd8") for page in pages)
+
+
+@pytest.mark.parametrize("command", POPPLER_COMMANDS)
+def test_installed_poppler_commands_support_long_edge(
+    command: str, multipage_pdf: Path
+) -> None:
+    renderer = PopplerRenderer(command)
+    pages = list(
+        renderer.convert(
+            multipage_pdf, dpi=72, pages=[2, 1], format="png", long_edge=1024
+        )
+    )
+    assert [page.page for page in pages] == [2, 1]
+    for page, expected in zip(pages, [(1024, 792), (792, 1024)], strict=True):
+        assert abs(page.width - expected[0]) <= 1
+        assert abs(page.height - expected[1]) <= 1

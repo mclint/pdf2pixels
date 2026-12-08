@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Iterator
 from importlib import import_module
 from io import BytesIO
+from math import nextafter
 from pathlib import Path
 from threading import RLock
 from types import ModuleType
@@ -40,6 +41,7 @@ class PdfiumRenderer:
         dpi: int,
         pages: Iterable[int] | None,
         format: Literal["png", "jpeg"],
+        long_edge: int | None = None,
     ) -> Iterator[PageImage]:
         document = self._open_document(source)
         try:
@@ -53,7 +55,9 @@ class PdfiumRenderer:
                         f"page {page_number} is outside the document's "
                         f"1-{page_count} page range"
                     )
-                yield self._render_page(document, page_number, dpi, format)
+                yield self._render_page(
+                    document, page_number, dpi, format, long_edge=long_edge
+                )
         finally:
             with _PDFIUM_LOCK:
                 document.close()
@@ -73,6 +77,8 @@ class PdfiumRenderer:
         page_number: int,
         dpi: int,
         format: Literal["png", "jpeg"],
+        *,
+        long_edge: int | None = None,
     ) -> PageImage:
         page: Any | None = None
         bitmap: Any | None = None
@@ -81,8 +87,15 @@ class PdfiumRenderer:
         try:
             with _PDFIUM_LOCK:
                 page = document[page_number - 1]
+                scale = dpi / 72
+                if long_edge is not None:
+                    width_points, height_points = page.get_size()
+                    # PDFium rounds bitmap dimensions up; avoid float overshoot.
+                    scale = nextafter(
+                        long_edge / max(width_points, height_points), 0.0
+                    )
                 bitmap = page.render(
-                    scale=dpi / 72,
+                    scale=scale,
                     fill_color=(255, 255, 255, 255),
                 )
                 image = bitmap.to_pil()
